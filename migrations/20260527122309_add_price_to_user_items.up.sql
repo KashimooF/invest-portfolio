@@ -1,0 +1,1 @@
+ALTER TABLE user_items ADD COLUMN current_price NUMERIC(10, 2) DEFAULT NULL;

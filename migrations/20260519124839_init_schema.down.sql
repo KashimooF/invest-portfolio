@@ -1,0 +1,1 @@
+DROP TABLE IS NOT EXISTS user_items

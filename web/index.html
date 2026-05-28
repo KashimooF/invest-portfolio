@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CS2 Investment Tracker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f12;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            margin-bottom: 24px;
+            color: #ff6b4a;
+            font-size: 28px;
+        }
+
+        h2 {
+            margin-bottom: 16px;
+            font-size: 20px;
+            color: #ccc;
+        }
+
+        /* Форма */
+        .form-card {
+            background: #1a1a1f;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 30px;
+            border: 1px solid #2a2a30;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px 12px;
+            background: #25252b;
+            border: 1px solid #3a3a42;
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 14px;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #ff6b4a;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        button {
+            background: #ff6b4a;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #ff5230;
+        }
+
+        .btn-refresh {
+            background: #2a2a30;
+            margin-bottom: 16px;
+        }
+
+        .btn-refresh:hover {
+            background: #3a3a42;
+        }
+
+        /* Таблица */
+        .table-wrapper {
+            overflow-x: auto;
+            background: #1a1a1f;
+            border-radius: 12px;
+            border: 1px solid #2a2a30;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid #2a2a30;
+        }
+
+        th {
+            background: #121216;
+            font-weight: 600;
+            color: #aaa;
+            font-size: 13px;
+        }
+
+        td {
+            font-size: 14px;
+        }
+
+        .profit-positive {
+            color: #4caf50;
+            font-weight: 600;
+        }
+
+        .profit-negative {
+            color: #f44336;
+            font-weight: 600;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #888;
+        }
+
+        .error {
+            background: rgba(244, 67, 54, 0.1);
+            border: 1px solid #f44336;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            color: #f44336;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔫 CS2 Investment Tracker</h1>
+
+        <!-- Форма добавления покупки -->
+        <div class="form-card">
+            <h2>➕ Добавить покупку</h2>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Название предмета</label>
+                    <input type="text" id="itemName" placeholder="Пример: AK-47 | Redline">
+                </div>
+                <div class="form-group">
+                    <label>Цена покупки ($)</label>
+                    <input type="number" id="buyPrice" step="0.01" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label>Количество</label>
+                    <input type="number" id="quantity" value="1" placeholder="1">
+                </div>
+                <div class="form-group">
+                    <label>Сайт</label>
+                    <select id="siteName">
+                        <option value="Skinport">Skinport</option>
+                        <option value="Lis-Skins">Lis-Skins</option>
+                        <option value="CSFloat">CSFloat</option>
+                        <option value="Buff">Buff</option>
+                    </select>
+                </div>
+            </div>
+            <button onclick="addPurchase()">Добавить</button>
+        </div>
+
+        <!-- Список покупок -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h2>📋 Мои покупки</h2>
+            <button class="btn-refresh" onclick="loadPurchases()">🔄 Обновить</button>
+        </div>
+
+        <div id="errorMessage" style="display: none;"></div>
+
+        <div class="table-wrapper">
+            <div id="loadingIndicator" class="loading">Загрузка...</div>
+            <div id="purchasesTable" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.origin;
+
+        // Загрузка списка покупок
+        async function loadPurchases() {
+            const loadingDiv = document.getElementById('loadingIndicator');
+            const tableDiv = document.getElementById('purchasesTable');
+            const errorDiv = document.getElementById('errorMessage');
+
+            loadingDiv.style.display = 'block';
+            tableDiv.style.display = 'none';
+            errorDiv.style.display = 'none';
+
+            try {
+                const response = await fetch(`${API_BASE}/purchases`);
+                
+                if (!response.ok) {
+                    throw new Error(`Ошибка HTTP: ${response.status}`);
+                }
+
+                const purchases = await response.json();
+                renderTable(purchases);
+                
+            } catch (error) {
+                console.error('Ошибка загрузки:', error);
+                showError('Не удалось загрузить покупки: ' + error.message);
+                loadingDiv.style.display = 'none';
+            }
+        }
+
+        // Отображение таблицы
+        async function renderTable(purchases) {
+            const loadingDiv = document.getElementById('loadingIndicator');
+            const tableDiv = document.getElementById('purchasesTable');
+
+            if (!purchases || purchases.length === 0) {
+                tableDiv.innerHTML = '<div class="empty">Нет покупок. Добавьте первую!</div>';
+                loadingDiv.style.display = 'none';
+                tableDiv.style.display = 'block';
+                return;
+            }
+
+            // Для каждой покупки получаем прибыль
+            const purchasesWithProfit = await Promise.all(
+                purchases.map(async (p) => {
+                    try {
+                        const profitResponse = await fetch(`${API_BASE}/purchases/${p.id}/profit/cached`);
+                        if (profitResponse.ok) {
+                            const profitData = await profitResponse.json();
+                            return {
+                                ...p,
+                                currentPrice: profitData.current_price,
+                                profit: profitData.profit
+                            };
+                        }
+                    } catch (e) {
+                        console.warn(`Не удалось получить прибыль для ${p.id}`, e);
+                    }
+                    return {
+                        ...p,
+                        currentPrice: p.current_price || 0,
+                        profit: 0
+                    };
+                })
+            );
+
+            // Формируем HTML таблицы
+            let html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Предмет</th>
+                            <th>Цена покупки</th>
+                            <th>Кол-во</th>
+                            <th>Текущая цена</th>
+                            <th>Прибыль</th>
+                            <th>Сайт</th>
+                            <th>Дата</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            for (const p of purchasesWithProfit) {
+                const profitClass = p.profit >= 0 ? 'profit-positive' : 'profit-negative';
+                const profitSign = p.profit >= 0 ? '+' : '';
+                
+                html += `
+                    <tr>
+                        <td>${p.id}</td>
+                        <td><strong>${escapeHtml(p.item_name)}</strong></td>
+                        <td>$${p.buy_price.toFixed(2)}</td>
+                        <td>${p.quantity}</td>
+                        <td>$${p.currentPrice ? p.currentPrice.toFixed(2) : '—'}</td>
+                        <td class="${profitClass}">${profitSign}$${p.profit ? p.profit.toFixed(2) : '0.00'}</td>
+                        <td>${escapeHtml(p.site_name)}</td>
+                        <td>${new Date(p.buy_date).toLocaleDateString()}</td>
+                    </tr>
+                `;
+            }
+
+            html += `
+                    </tbody>
+                </table>
+            `;
+
+            tableDiv.innerHTML = html;
+            loadingDiv.style.display = 'none';
+            tableDiv.style.display = 'block';
+        }
+
+        // Добавление покупки
+        async function addPurchase() {
+            const itemName = document.getElementById('itemName').value.trim();
+            const buyPrice = parseFloat(document.getElementById('buyPrice').value);
+            const quantity = parseInt(document.getElementById('quantity').value);
+            const siteName = document.getElementById('siteName').value;
+
+            // Валидация
+            if (!itemName) {
+                showError('Введите название предмета');
+                return;
+            }
+            if (isNaN(buyPrice) || buyPrice <= 0) {
+                showError('Введите корректную цену (>0)');
+                return;
+            }
+            if (isNaN(quantity) || quantity <= 0) {
+                showError('Введите корректное количество');
+                return;
+            }
+
+            const purchase = {
+                item_name: itemName,
+                buy_price: buyPrice,
+                quantity: quantity,
+                site_name: siteName
+            };
+
+            try {
+                const response = await fetch(`${API_BASE}/purchases`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(purchase)
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || 'Ошибка при добавлении');
+                }
+
+                // Очищаем форму
+                document.getElementById('itemName').value = '';
+                document.getElementById('buyPrice').value = '';
+                document.getElementById('quantity').value = '1';
+                
+                // Перезагружаем список
+                await loadPurchases();
+                
+                // Убираем ошибку, если была
+                hideError();
+                
+            } catch (error) {
+                console.error('Ошибка добавления:', error);
+                showError('Не удалось добавить покупку: ' + error.message);
+            }
+        }
+
+        // Вспомогательные функции
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            errorDiv.className = 'error';
+            
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        function hideError() {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.style.display = 'none';
+        }
+
+        // Загрузка при открытии страницы
+        loadPurchases();
+    </script>
+</body>
+</html>

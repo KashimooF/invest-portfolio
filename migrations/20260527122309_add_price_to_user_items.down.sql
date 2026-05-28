@@ -1,0 +1,1 @@
+ALTER TABLE user_items DROP COLUMN current_price;
