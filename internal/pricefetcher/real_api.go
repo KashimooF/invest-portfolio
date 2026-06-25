@@ -24,6 +24,8 @@ func NewRealPriceFetcher() *RealPriceFetcher {
 	}
 }
 
+
+
 type SearchResponse struct {
 	Status string         `json:"status"`
 	Data   []SearchResult `json:"data"`

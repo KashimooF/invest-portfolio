@@ -10,5 +10,6 @@ type Purchase struct {
 	BuyDate      time.Time `json:"buy_date"`
 	SiteName     string    `json:"site_name" binding:"required"`
 	AvgPrice     float64   `json:"avg_price"`
-	CurrentPrice float64   `json:"current_price"`
+	CurrentPrice *float64  `json:"current_price"`
+	Currency     string    `json:"currency"`
 }

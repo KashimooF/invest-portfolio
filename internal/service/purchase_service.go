@@ -69,11 +69,15 @@ func (s *PurchaseService) GetCachedProfit(ctx context.Context, userID, purchaseI
 		return 0, 0, fmt.Errorf("falied to get purchase: %w", err)
 	}
 
-	if purc.CurrentPrice == 0 {
+	if purc.CurrentPrice == nil {
 		return 0, 0, errors.New("цена ещё не обновлена, попробуйте позже")
 	}
+	if *purc.CurrentPrice == 0 {
+		return 0, 0, errors.New("цена ещё не обновлена, попробуйте позже")
 
-	profit = (purc.CurrentPrice - purc.BuyPrice) * float64(purc.Quantity)
+	}
 
-	return profit, purc.CurrentPrice, nil
+	profit = (*purc.CurrentPrice - purc.BuyPrice) * float64(purc.Quantity)
+
+	return profit, *purc.CurrentPrice, nil
 }
