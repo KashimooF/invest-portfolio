@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const purchaseFields = "id, item_name, price, quantity, avg_price, site_name, created_at"
+const purchaseFields = "id, item_name, price, quantity, avg_price, site_name, created_at, current_price, currency"
 
 type Repo struct {
 	db *pgxpool.Pool
@@ -23,8 +23,8 @@ func NewPosgresRepo(pool *pgxpool.Pool) *Repo {
 func (r *Repo) Create(ctx context.Context, userID int64, p *model.Purchase) error {
 
 	query := `
-			INSERT INTO user_items(user_id, item_name, site_name, price, quantity,avg_price)
-			VALUES($1, $2, $3, $4, $5, $6)
+			INSERT INTO user_items(user_id, item_name, site_name, price, quantity,avg_price, currency)
+			VALUES($1, $2, $3, $4, $5, $6, $7)
 			RETURNING id;`
 
 	var ret int64
@@ -38,6 +38,7 @@ func (r *Repo) Create(ctx context.Context, userID int64, p *model.Purchase) erro
 		p.BuyPrice,
 		p.Quantity,
 		avgPrice,
+		p.Currency,
 	).Scan(&ret)
 
 	if err != nil {
@@ -74,6 +75,8 @@ func (r *Repo) GetUserPurchases(ctx context.Context, userID int64) ([]model.Purc
 			&p.AvgPrice,
 			&p.SiteName,
 			&p.BuyDate,
+			&p.CurrentPrice,
+			&p.Currency,
 		)
 		if err != nil {
 			return nil, err
@@ -101,6 +104,8 @@ func (r *Repo) GetById(ctx context.Context, userID int64, purchaseID int64) (*mo
 		&p.AvgPrice,
 		&p.SiteName,
 		&p.BuyDate,
+		&p.CurrentPrice,
+		&p.Currency,
 	)
 
 	if err != nil {

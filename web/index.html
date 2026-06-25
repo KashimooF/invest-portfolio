@@ -161,6 +161,38 @@
             padding: 40px;
             color: #666;
         }
+        /* Стили для выпадающего списка подсказок */
+        .suggestions-container {
+    position: absolute;
+    background: #1a1a1f;
+    border: 1px solid #2a2a30;
+    border-radius: 8px;
+    width: 100%;
+    max-height: 300px;
+    overflow-y: auto;
+    z-index: 1000;
+    display: none;
+}
+
+.suggestion-item {
+    padding: 10px;
+    cursor: pointer;
+    border-bottom: 1px solid #2a2a30;
+}
+
+.suggestion-item:hover {
+    background: #2a2a30;
+}
+
+.suggestion-name {
+    font-weight: 500;
+}
+
+.suggestion-price {
+    color: #4caf50;
+    font-size: 12px;
+    margin-top: 4px;
+}
     </style>
 </head>
 <body>
@@ -197,20 +229,28 @@
         </div>
 
         <!-- Список покупок -->
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-            <h2>📋 Мои покупки</h2>
-            <button class="btn-refresh" onclick="loadPurchases()">🔄 Обновить</button>
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+    <h2>📋 Мои покупки</h2>
+    <div style="display: flex; gap: 10px; align-items: center;">
+        <div>
+            <label style="margin-right: 8px;">Валюта:</label>
+            <select id="currencySelect" style="background: #25252b; color: #e0e0e0; border: 1px solid #3a3a42; padding: 6px 10px; border-radius: 6px;">
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="RUB">RUB (₽)</option>
+            </select>
         </div>
-
-        <div id="errorMessage" style="display: none;"></div>
-
-        <div class="table-wrapper">
-            <div id="loadingIndicator" class="loading">Загрузка...</div>
-            <div id="purchasesTable" style="display: none;"></div>
-        </div>
+        <button class="btn-refresh" onclick="changeCurrency()">🔄 Пересчитать</button>
+        <button class="btn-refresh" onclick="loadPurchases()">🔄 Обновить</button>
     </div>
+</div>
+
+<div id="loadingIndicator" class="loading">Загрузка...</div>
+<div id="errorMessage" style="display: none;"></div>
+<div id="purchasesTable" style="display: none;"></div>
 
     <script>
+      
         const API_BASE = window.location.origin;
 
         // Загрузка списка покупок
@@ -321,6 +361,7 @@
             loadingDiv.style.display = 'none';
             tableDiv.style.display = 'block';
         }
+        
 
         // Добавление покупки
         async function addPurchase() {
@@ -328,7 +369,7 @@
             const buyPrice = parseFloat(document.getElementById('buyPrice').value);
             const quantity = parseInt(document.getElementById('quantity').value);
             const siteName = document.getElementById('siteName').value;
-
+            
             // Валидация
             if (!itemName) {
                 showError('Введите название предмета');
@@ -347,7 +388,8 @@
                 item_name: itemName,
                 buy_price: buyPrice,
                 quantity: quantity,
-                site_name: siteName
+                site_name: siteName,
+                currency: document.getElementById('currencySelect').value  // ← ДОБАВИТЬ
             };
 
             try {
@@ -410,6 +452,90 @@
 
         // Загрузка при открытии страницы
         loadPurchases();
+
+        // === АВТОДОПОЛНЕНИЕ ПОЛЯ ВВОДА ===
+const itemNameInput = document.getElementById('itemName');
+const suggestionsDiv = document.createElement('div');
+suggestionsDiv.className = 'suggestions-container';
+itemNameInput.parentNode.style.position = 'relative';
+itemNameInput.parentNode.appendChild(suggestionsDiv);
+
+let debounceTimer;
+
+itemNameInput.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    const query = itemNameInput.value.trim();
+    
+    if (query.length < 2) {
+        suggestionsDiv.style.display = 'none';
+        return;
+    }
+    
+    debounceTimer = setTimeout(() => fetchSuggestions(query), 300);
+});
+
+async function fetchSuggestions(query) {
+    try {
+        const currency = document.getElementById('currencySelect').value;
+        const response = await fetch(`/search?q=${encodeURIComponent(query)}&currency=${currency}`);
+        const items = await response.json();
+        
+        if (items.length === 0) {
+            suggestionsDiv.style.display = 'none';
+            return;
+        }
+        
+        suggestionsDiv.innerHTML = items.map(item => `
+            <div class="suggestion-item" onclick="selectSuggestion('${escapeString(item.market_hash_name)}', ${item.suggested_price})">
+                <div class="suggestion-name">${escapeHtml(item.market_hash_name)}</div>
+                <div class="suggestion-price">$${item.suggested_price.toFixed(2)}</div>
+            </div>
+        `).join('');
+        
+        suggestionsDiv.style.display = 'block';
+    } catch (error) {
+        console.error('Ошибка загрузки подсказок:', error);
+        suggestionsDiv.style.display = 'none';
+    }
+}
+
+function selectSuggestion(name, price) {
+    itemNameInput.value = name;
+    document.getElementById('buyPrice').value = price;
+    suggestionsDiv.style.display = 'none';
+}
+
+function escapeString(str) {
+    return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+function escapeHtml(str) {
+    return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Скрывать подсказки при клике вне поля
+document.addEventListener('click', (e) => {
+    if (e.target !== itemNameInput) {
+        suggestionsDiv.style.display = 'none';
+    }
+});
+    // === ВАЛЮТА ===
+async function changeCurrency() {
+    const currency = document.getElementById('currencySelect').value;
+    localStorage.setItem('currency', currency);
+    await loadPurchases(); // перезагружаем таблицу
+}
+
+// Восстанавливаем валюту при загрузке страницы
+const savedCurrency = localStorage.getItem('currency');
+if (savedCurrency) {
+    document.getElementById('currencySelect').value = savedCurrency;
+}
     </script>
 </body>
 </html>

@@ -34,6 +34,10 @@ func (h *PurchaseHandler) CreatePurchase(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	if purchase.Currency == "" {
+		purchase.Currency = "USD"
+	}
+
 	// Временный userID = 1 (потом добавишь аутентификацию)
 	if err := h.svc.AddPurchase(r.Context(), 1, &purchase); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)

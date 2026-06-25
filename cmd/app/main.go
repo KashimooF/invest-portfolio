@@ -72,6 +72,8 @@ func main() {
 	r.Get("/purchases/{id}/profit", h.GetProfit)
 	r.Get("/purchases/{id}/profit/cached", h.GetCachedProfit)
 
+	r.Get("/serach", h.Search)
+
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 
 		w.WriteHeader(http.StatusOK)
